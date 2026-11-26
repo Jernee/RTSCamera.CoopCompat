@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>8</LangVersion>
+    <AssemblyName>RTSCamera.CoopCompat</AssemblyName>
+    <RootNamespace>RTSCamera.CoopCompat</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <Deterministic>true</Deterministic>
+    <Version>0.2.5</Version>
+    <!-- Bannerlord reference assemblies (publicised refs, net472). Override with -p:BlRefDir=... -->
+    <BlRefDir Condition="'$(BlRefDir)' == ''">/opt/data/builds/blref/x_core/ref/net472</BlRefDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Harmony ships inside Coop and RTSCamera (both 2.4.2). Reference it, never redistribute it. -->
+    <PackageReference Include="Lib.Harmony" Version="2.4.2" ExcludeAssets="runtime" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Only what MBSubModuleBase and Game need; every other type is reached by reflection. -->
+    <Reference Include="TaleWorlds.MountAndBlade">
+      <HintPath>$(BlRefDir)/TaleWorlds.MountAndBlade.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.Core">
+      <HintPath>$(BlRefDir)/TaleWorlds.Core.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.Library">
+      <HintPath>$(BlRefDir)/TaleWorlds.Library.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+</Project>
