@@ -1,0 +1,12 @@
+# build output
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# compiled module binaries (shipped via Releases, not source)
+Modules/**/bin/
+*.dll
+*.pdb
+*.zip

@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Module>
+  <Name value="RTSCamera Coop Compat" />
+  <Id value="DedicatedServer.RTSCameraCoopCompat" />
+  <Version value="v0.2.5" />
+  <SingleplayerModule value="true" />
+  <ModuleCategory value="Singleplayer" />
+  <ModuleType value="Community" />
+  <!--
+    Load-order only. Do NOT use <DependedModules> here: it demands an exact DependentVersion, and omitting it
+    makes the launcher parse the version as "i-1.-1.-1.-1" and pop the CAUTION dialog
+    ("RTSCamera Coop Compat depends on Coop (i-1.-1.-1.-1), current version is Coop v0.1.8.0") on every start.
+    This module resolves every target by reflection and re-runs pending patches as assemblies load, so nothing
+    below is a hard requirement.
+  -->
+  <DependedModuleMetadatas>
+    <DependedModuleMetadata id="Coop" order="LoadBeforeThis" optional="true" />
+    <DependedModuleMetadata id="RTSCamera" order="LoadBeforeThis" optional="true" />
+    <DependedModuleMetadata id="RTSCamera.CommandSystem" order="LoadBeforeThis" optional="true" />
+  </DependedModuleMetadatas>
+  <ModulesToLoadAfterThis />
+  <SubModules>
+    <SubModule>
+      <Name value="RTSCamera.CoopCompat" />
+      <DLLName value="RTSCamera.CoopCompat.dll" />
+      <SubModuleClassType value="RTSCamera.CoopCompat.CoopCompatSubModule" />
+      <Tags>
+        <!-- Client-only: DedicatedServer.* id is exempt from Coop's ModuleValidator join check, so the server never needs this module or a restart. -->
+        <Tag key="DedicatedServerType" value="none" />
+      </Tags>
+    </SubModule>
+  </SubModules>
+</Module>
