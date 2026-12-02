@@ -2,7 +2,7 @@
 <Module>
   <Name value="RTSCamera Coop Compat" />
   <Id value="DedicatedServer.RTSCameraCoopCompat" />
-  <Version value="v0.2.5" />
+  <Version value="v0.2.6" />
   <SingleplayerModule value="true" />
   <ModuleCategory value="Singleplayer" />
   <ModuleType value="Community" />

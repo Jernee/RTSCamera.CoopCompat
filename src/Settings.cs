@@ -20,6 +20,7 @@ namespace RTSCamera.CoopCompat
         public static bool QuietUiEquipmentLog = true;
         public static bool DeferBattleEndToCoop = true;
         public static bool ForcePartyOnlyOption = true;
+        public static bool AllowClientOnlyRtsModules = true;
         public static bool Verbose;
 
         private static string FilePath
@@ -57,6 +58,7 @@ namespace RTSCamera.CoopCompat
                 QuietUiEquipmentLog = ReadBool(root, "QuietUiEquipmentLog", QuietUiEquipmentLog);
                 DeferBattleEndToCoop = ReadBool(root, "DeferBattleEndToCoop", DeferBattleEndToCoop);
                 ForcePartyOnlyOption = ReadBool(root, "ForcePartyOnlyOption", ForcePartyOnlyOption);
+                AllowClientOnlyRtsModules = ReadBool(root, "AllowClientOnlyRtsModules", AllowClientOnlyRtsModules);
                 Verbose = ReadBool(root, "Verbose", Verbose);
 
                 Log.Info("Settings loaded: menuPause=" + SuppressMenuPause +
@@ -65,6 +67,7 @@ namespace RTSCamera.CoopCompat
                          " guardControlMode=" + GuardFinalizedControlModeView +
                          " quietUiEquipmentLog=" + QuietUiEquipmentLog +
                          " deferBattleEnd=" + DeferBattleEndToCoop +
+                         " allowClientOnlyRtsModules=" + AllowClientOnlyRtsModules +
                          " verbose=" + Verbose);
 
                 // Keys from older versions that no longer exist (v0.2.0 watchdog, v0.2.3 TournamentSafeMode), and keys
@@ -74,7 +77,8 @@ namespace RTSCamera.CoopCompat
                                 root.Element("TournamentSafeMode") != null;
                 bool missing = root.Element("GuardInstantFadeContour") == null ||
                                root.Element("GuardFinalizedControlModeView") == null ||
-                               root.Element("QuietUiEquipmentLog") == null;
+                               root.Element("QuietUiEquipmentLog") == null ||
+                               root.Element("AllowClientOnlyRtsModules") == null;
                 if (obsolete || missing)
                 {
                     Save();
@@ -104,6 +108,8 @@ namespace RTSCamera.CoopCompat
                         new XElement("QuietUiEquipmentLog", QuietUiEquipmentLog),
                         new XElement("DeferBattleEndToCoop", DeferBattleEndToCoop),
                         new XElement("ForcePartyOnlyOption", ForcePartyOnlyOption),
+                        new XComment(" Ignore Coop's join refusal when its only complaint is that the server does not list RTS Camera / RTS Camera Command System (client-side mods the dedicated server never runs). Set false to restore Coop's stock refusal. "),
+                        new XElement("AllowClientOnlyRtsModules", AllowClientOnlyRtsModules),
                         new XElement("Verbose", Verbose)));
                 doc.Save(FilePath);
             }

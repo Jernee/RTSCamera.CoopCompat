@@ -10,6 +10,11 @@ Requires: Bannerlord 1.5.7, Coop 0.1.8, RTSCamera + RTSCamera.CommandSystem v5.5
 exempts from the server↔client module handshake. You do **not** need it on the dedicated server, you do
 not need to restart the server, and players can install or update it independently.
 
+RTS Camera and RTS Camera Command System themselves are **not** exempt from that handshake, so a stock Coop
+server has to list them in `server-config.json` and carry their folders — which means re-staging the server on
+every RTS Camera update. Since v0.2.6 this module makes them effectively client-only too: see
+[Running RTS Camera without the server having it](#running-rts-camera-without-the-server-having-it).
+
 ## What it does
 
 1. **RTS options menu (L) opens without pausing the mission**, and single-player config is preserved.
@@ -54,9 +59,49 @@ not need to restart the server, and players can install or update it independent
 | `GuardInstantFadeContour` | skip RTS Camera's outline reset on agents Coop removed with an instant fade |
 | `GuardFinalizedControlModeView` | guard `MissionGauntletMainAgentControlModeView.HandleClosingHold` at tournament end |
 | `QuietUiEquipmentLog` | stop Coop logging character-preview equipment creation as ERR with a stack trace |
+| `AllowClientOnlyRtsModules` | let the join continue when the server's only complaint is that it does not list RTS Camera / Command System (see above). `false` restores Coop's stock refusal |
 
 Obsolete v0.2.0 keys (`PreventStuckBattleEnd`, `BattleEndGraceSeconds`) and v0.2.2–v0.2.3
 `TournamentSafeMode` are removed automatically.
+
+## Running RTS Camera without the server having it
+
+Coop's `ModuleValidator` compares module lists in both directions, so a client that has RTS Camera installed is
+refused by a server that does not list it:
+
+```
+Module validation failed!
+Reason: Server does not support module 'RTS Camera' (RTSCamera).
+```
+
+That check is right for gameplay code the server simulates. It is pointless for RTS Camera: the dedicated server
+never enters a mission, so it runs none of RTS Camera's code, and the orders RTS Command issues travel through
+Coop's own command pipeline to the server's `PlayerOrderController`.
+
+Since v0.2.6 this module sits in front of Coop's refusal handler (`ValidateModuleState.RejectModuleValidation`)
+and ignores a refusal **whose only complaint is RTS Camera / RTS Camera Command System**, then continues the
+join exactly as Coop does on acceptance (sends `NetworkClientValidate` with the controller id).
+
+What is **not** weakened:
+
+- any other module, a version mismatch, a Coop build mismatch, or an unsupported DLC still refuses the join with
+  Coop's own message;
+- a refusal that mixes an RTS Camera line with another complaint still refuses.
+
+To use it, on the server set `CoopData/DedicatedServer/server-config.json` → `"modules": []`, remove the
+`RTSCamera` / `RTSCamera.CommandSystem` folders from `engine/Modules`, and restart. **Do this only after every
+player has this build installed** — an older client is still refused by the old rules.
+
+Side effects to know about:
+
+- RTS Camera is no longer version-checked between server and players, so players can drift to different RTS
+  versions (client-side mod, so usually harmless, but it is no longer enforced).
+- The server logs one `ModuleValidation` denial line per join attempt (`JoinValidationDenialLog`), because it
+  computed the refusal the client then ignored. Harmless, but it looks alarming in the server log.
+- The save records the modules it was loaded with, so the first load after removing them logs a one-time
+  `module mismatch ... Forcing load anyway` warning.
+
+Set `AllowClientOnlyRtsModules` to `false` in the settings file to restore Coop's stock refusal.
 
 ## Log
 
@@ -94,6 +139,10 @@ Harmony is referenced from the game's own copies (Coop and RTSCamera both ship 2
 
 ## Changelog
 
+- **v0.2.6** — RTS Camera and RTS Camera Command System no longer have to be staged on the dedicated server:
+  a join refusal whose only complaint is one of those client-side modules is ignored instead of ending the
+  session (see [Running RTS Camera without the server having it](#running-rts-camera-without-the-server-having-it)).
+  Everything else in the handshake still refuses as before. Adds `AllowClientOnlyRtsModules`.
 - **v0.2.5** — fixes the crash after winning a tournament round (`0xE0434352`, TargetInvocationException):
   Coop clears the arena between rounds by removing agents instantly, and RTS Camera then reset the outline on
   an agent whose 3D model was already gone. The outline reset is now skipped for agents removed that way.

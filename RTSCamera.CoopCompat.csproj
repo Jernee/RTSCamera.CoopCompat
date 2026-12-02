@@ -7,7 +7,7 @@
     <RootNamespace>RTSCamera.CoopCompat</RootNamespace>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <Deterministic>true</Deterministic>
-    <Version>0.2.5</Version>
+    <Version>0.2.6</Version>
     <!-- Bannerlord reference assemblies (publicised refs, net472). Override with -p:BlRefDir=... -->
     <BlRefDir Condition="'$(BlRefDir)' == ''">/opt/data/builds/blref/x_core/ref/net472</BlRefDir>
   </PropertyGroup>

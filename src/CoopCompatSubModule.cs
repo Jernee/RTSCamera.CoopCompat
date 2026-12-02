@@ -16,7 +16,7 @@ namespace RTSCamera.CoopCompat
     public class CoopCompatSubModule : MBSubModuleBase
     {
         public const string HarmonyId = "RTSCamera.CoopCompat";
-        public const string Version = "0.2.5";
+        public const string Version = "0.2.6";
 
         private static Harmony _harmony;
         private static readonly HashSet<string> Applied = new HashSet<string>();
@@ -67,6 +67,14 @@ namespace RTSCamera.CoopCompat
 
         private static void ApplyAll()
         {
+            // 0. Join handshake: RTS Camera / Command System are client-side only, so a denial whose only complaint
+            //    is that the server does not list them is ignored and the join continues (server-config.json no
+            //    longer has to carry them). Any other denial is untouched.
+            if (Settings.AllowClientOnlyRtsModules)
+                Want("join.clientOnlyModules", "/Coop.Core.Client.States.ValidateModuleState",
+                    "RejectModuleValidation", 1,
+                    prefix: Named(typeof(ClientOnlyModulesPatch), "Prefix_RejectModuleValidation"));
+
             // 1. RTS options menu: keep the menu, drop the mission-wide pause.
             Want("menu.pause", "/MissionSharedLibrary.View.MissionMenuViewBase",
                 "PauseGame", 0,

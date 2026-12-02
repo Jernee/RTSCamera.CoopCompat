@@ -1,4 +1,4 @@
-RTSCamera.CoopCompat v0.2.5
+RTSCamera.CoopCompat v0.2.6
 ==========================
 
 Makes RTS Camera (and RTS Command) survive a Bannerlord Coop v0.1.8 session on Bannerlord 1.5.7.
@@ -7,6 +7,14 @@ Requires: Bannerlord 1.5.7, Coop 0.1.8, RTSCamera + RTSCamera.CommandSystem v5.5
 (re-verified against the v5.5.5 assemblies; the v5.5.4/5.5.5 API surface is identical — 5.5.5 is a 1.5.7
 rebuild plus a rider/mount highlight fix.)
 
+v0.2.6 lets you run RTS Camera without staging it on the dedicated server. Coop refuses any client module the
+server does not list ("Server does not support module 'RTS Camera' (RTSCamera)."). RTS Camera and RTS Command are
+client-side mods the dedicated server never runs — it never enters a mission — so this module now ignores a
+refusal whose ONLY complaint is those two modules and continues the join the same way Coop does when it accepts.
+Nothing else is weakened: another module, a version mismatch, a Coop build mismatch or an unsupported DLC still
+refuses the join, and so does a refusal that mixes an RTS line with anything else. To use it, empty the "modules"
+array in the server's CoopData/DedicatedServer/server-config.json, remove the RTSCamera folders from
+engine/Modules, and restart — but only once every player has this build. Setting: AllowClientOnlyRtsModules.
 v0.2.5 fixes the crash after winning a tournament round (exit 0xE0434352, TargetInvocationException). From the crash
 dump: when Coop clears the arena between rounds it removes agents instantly, and RTS Camera then tries to reset the
 outline on an agent whose 3D model is already gone. That is a memory access error the game cannot recover from. The
@@ -46,7 +54,9 @@ and stayed in effect after you left co-op.
 
 Client-only module. Its module id is `DedicatedServer.RTSCameraCoopCompat` so Coop's ModuleValidator
 exempts it from the server-client module handshake: you do NOT need to put it on the dedicated server
-or restart the server, and players can install or update it independently.
+or restart the server, and players can install or update it independently. Since v0.2.6 the same is true of
+RTS Camera and RTS Camera Command System themselves (see the v0.2.6 note above) — the server no longer has to
+carry them, so an RTS Camera update is a client-only update.
 
 WHAT IT DOES
   1. RTS options menu (L) opens without pausing the mission, and single-player config is preserved.
