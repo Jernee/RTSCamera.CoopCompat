@@ -168,7 +168,17 @@ Harmony is referenced from the game's own copies (Coop and RTSCamera both ship 2
     disable the guard, and a failed continuation logs the real exception instead of
     `TargetInvocationException`'s message.
   - `Refl.T` uses its type cache (it existed and was never consulted), so per-agent lookups stop rescanning every
-    loaded assembly; pending patch targets now stay queued across passes instead of being retried once.
+    loaded assembly; pending patch targets now stay queued across passes instead of being retried once; a Harmony
+    call that threw is no longer counted as a resolved target in the boot banner.
+  - Thread-safety and lifetime: `Log.Once` and the UI-scope dedupe use concurrent maps (the join bypass runs on
+    Coop's network thread, not the game thread); the mission-start dedupe, the tournament memo and the
+    `CoopSession` container probe no longer hold strong references to ended missions or Coop's disposed scope;
+    forced RTSCamera config is restored when a session ends while the player sits on the menu.
+  - `Refl.Get` walks the type hierarchy instead of returning `null` when a derived type shadows a member, and
+    `OwnsAgent` warns once when an agent origin exposes no party at all (the signature of a renamed Coop member)
+    instead of silently denying control.
+  - In a co-op tournament only your own hero can be possessed: the bracket can seat one of your companions on
+    the opposing side while keeping their party origin, so the party check alone would have made them controllable.
   - README corrected where it described code that does not exist (tournament behaviour), restated what the
     bypass does and does not weaken, and documents all nine settings.
 - **v0.2.6** — RTS Camera and RTS Camera Command System no longer have to be staged on the dedicated server:

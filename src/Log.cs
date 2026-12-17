@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.IO;
 
 namespace RTSCamera.CoopCompat
@@ -51,7 +52,7 @@ namespace RTSCamera.CoopCompat
 
         public static void Once(string key, string message)
         {
-            if (!Settings.LoggedOnce.Add(key)) return;
+            if (!Settings.LoggedOnce.TryAdd(key, 0)) return;
             Info(message);
         }
 

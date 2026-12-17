@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.IO;
 using System.Xml.Linq;
 
@@ -11,7 +11,9 @@ namespace RTSCamera.CoopCompat
     /// </summary>
     internal static class Settings
     {
-        public static readonly HashSet<string> LoggedOnce = new HashSet<string>();
+        // Log.Once is reached from Coop's network/message thread as well as the game thread.
+        public static readonly ConcurrentDictionary<string, byte> LoggedOnce =
+            new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
 
         public static bool SuppressMenuPause = true;
         public static bool RestrictTroopControlToOwnTroops = true;

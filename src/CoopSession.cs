@@ -20,7 +20,7 @@ namespace RTSCamera.CoopCompat
 
         private static bool _cachedLive;
         private static DateTime _cachedAt = DateTime.MinValue;
-        private static object _container;
+
 
         // The player's own RTSCameraConfig values from before the first co-op override, kept for the whole co-op
         // session (NOT per mission: re-snapshotting in mission 2 would capture mission 1's forced values as the
@@ -60,20 +60,17 @@ namespace RTSCamera.CoopCompat
         private static bool ProbeContainer()
         {
             var provider = Refl.T("GameInterface.ContainerProvider");
-            if (provider == null)
-            {
-                _container = null;
-                return false;
-            }
+            if (provider == null) return false;
 
             var tryGet = provider.GetMethod("TryGetContainer",
                 BindingFlags.Public | BindingFlags.Static | BindingFlags.NonPublic);
             if (tryGet == null) return false;
 
             var args = new object[] { null };
+            // Deliberately not stored: holding Coop's ILifetimeScope strongly would keep a disposed container
+            // alive after the session ends. Only liveness matters here.
             bool ok = (bool)tryGet.Invoke(null, args);
-            _container = ok ? args[0] : null;
-            return ok && _container != null;
+            return ok && args[0] != null;
         }
 
         /// <summary>Missions.CoopMissionController marks the mission as co-op (battles, towns, tournaments).</summary>
@@ -98,11 +95,26 @@ namespace RTSCamera.CoopCompat
         /// True inside a co-op tournament mission, even while CoopTournamentController has switched
         /// Mission.Mode to Battle during a live match.
         /// </summary>
+        // Per-mission memo: this is asked once per candidate agent from the troop-control hot path, and the
+        // answer cannot change inside a mission (Coop flips Mission.Mode between rounds, but its tournament
+        // behaviors stay for the whole mission).
+        private static WeakReference _tournamentMission = new WeakReference(null);
+        private static bool _tournamentCached;
+
         public static bool InTournament(object mission = null)
         {
             mission = mission ?? Mission;
             if (mission == null) return false;
+            if (ReferenceEquals(mission, _tournamentMission.Target)) return _tournamentCached;
 
+            bool result = ComputeInTournament(mission);
+            _tournamentMission = new WeakReference(mission);
+            _tournamentCached = result;
+            return result;
+        }
+
+        private static bool ComputeInTournament(object mission)
+        {
             var mode = Refl.Get(mission, "Mode")?.ToString();
             if (string.Equals(mode, "Tournament", StringComparison.OrdinalIgnoreCase))
                 return true;
@@ -151,6 +163,11 @@ namespace RTSCamera.CoopCompat
                 var mainHero = Refl.Static("TaleWorlds.CampaignSystem.Hero", "MainHero");
                 if (heroObject != null && mainHero != null && ReferenceEquals(heroObject, mainHero))
                     return true;
+
+                // In a tournament the bracket can seat one of the player's own companions on the opposing side and
+                // Coop keeps that companion's party origin, so the party check alone would let a player possess
+                // their opponent. Inside a tournament only the player's own hero is controllable.
+                if (InTournament(mission)) return false;
 
                 // Resolve the local player's PartyBase.MainParty.
                 var mainPartyBase = Refl.Static("TaleWorlds.CampaignSystem.Party.PartyBase", "MainParty");

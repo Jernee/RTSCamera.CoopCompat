@@ -78,8 +78,10 @@ namespace RTSCamera.CoopCompat.Patches
         {
             try
             {
+                // No mission: the RTS postfix we are fronting does Mission.GetMissionBehavior<CommandSystemLogic>(),
+                // so running it would throw. Skip it.
                 var mission = Refl.Get(__0, "Mission");
-                if (mission == null) return true;
+                if (mission == null) return false;
                 if (!ReferenceEquals(mission, _cmdMission.Target))
                 {
                     _cmdMission = new WeakReference(mission);

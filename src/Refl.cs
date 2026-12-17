@@ -112,17 +112,24 @@ namespace RTSCamera.CoopCompat
         public static object Get(object target, string member)
         {
             if (target == null || string.IsNullOrEmpty(member)) return null;
-            var type = target.GetType();
-            try
+
+            // Walk the hierarchy with DeclaredOnly rather than one flattening lookup: a member a derived type
+            // shadows with `new` makes the flattened GetProperty throw AmbiguousMatchException, and that used to be
+            // swallowed as "not found" - a silent false from every ownership and join check.
+            for (var type = target.GetType(); type != null; type = type.BaseType)
             {
-                var p = type.GetProperty(member, AnyInstance | AnyStatic);
-                if (p != null) return p.GetValue(target);
-                var f = type.GetField(member, AnyInstance | AnyStatic);
-                if (f != null) return f.GetValue(target);
-            }
-            catch
-            {
-                // fall through
+                try
+                {
+                    var p = type.GetProperty(member, AnyInstance | AnyStatic | BindingFlags.DeclaredOnly);
+                    if (p != null) return p.GetValue(target);
+
+                    var f = type.GetField(member, AnyInstance | AnyStatic | BindingFlags.DeclaredOnly);
+                    if (f != null) return f.GetValue(target);
+                }
+                catch (Exception e)
+                {
+                    Log.Once("get-" + member, "Refl.Get(" + member + ") on " + type.Name + " threw: " + e.Message);
+                }
             }
             return null;
         }

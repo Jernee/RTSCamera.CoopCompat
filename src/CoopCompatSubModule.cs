@@ -52,6 +52,9 @@ namespace RTSCamera.CoopCompat
         public override void OnGameInitializationFinished(Game game)
         {
             base.OnGameInitializationFinished(game);
+            // A session that ended while the player sat on the menu never reached a mission, so this is the only
+            // place the forced RTSCamera config gets put back before single-player reads it.
+            CoopSession.RestoreConfigIfSessionEnded();
             RetryPending();
         }
 
@@ -233,7 +236,9 @@ namespace RTSCamera.CoopCompat
                 "OnBehaviorInitialize", 0,
                 postfix: Named(typeof(MissionStartPatch), "Postfix_MissionStart"));
 
-            Log.Info("Patch pass done: " + Applied.Count + " targets patched, " + Pending.Count + " pending");
+            Log.Info("Patch pass done: " + System.Linq.Enumerable.Count(Wanted, w => Applied.Contains(w)) +
+                     " targets patched, " +
+                     Pending.Count + " pending");
             Banner("main menu");
         }
 
@@ -309,6 +314,7 @@ namespace RTSCamera.CoopCompat
                     return;
                 }
 
+                bool anyPatched = false;
                 foreach (var rawType in types)
                 {
                     var type = rawType;
@@ -338,9 +344,12 @@ namespace RTSCamera.CoopCompat
                         continue;
                     }
 
-                    Apply(key, target, prefix, postfix, finalizer);
-                    Applied.Add(label);
+                    // Only a Harmony call that actually landed counts: a failed patch stays in `skipped` so the
+                    // banner cannot report a target as resolved when it is not.
+                    if (Apply(key, target, prefix, postfix, finalizer)) anyPatched = true;
                 }
+
+                if (anyPatched) Applied.Add(label);
 
                 // Still missing (its assembly, or a sibling copy of the type, has not loaded yet): stay queued so
                 // the later passes retry. Once applied, drop out of Pending for good.
@@ -369,12 +378,15 @@ namespace RTSCamera.CoopCompat
                 if (!Wanted.Contains(sub)) Wanted.Add(sub);
                 string name = method;
 
-                Action apply = () =>
+                Action apply = null;
+                apply = () =>
                 {
                     if (Applied.Contains(sub)) return;
                     if (!UiEquipmentLogScope.Available)
                     {
-                        Warn(sub, "GameInterface.Registry.Auto.TransientEquipmentSyncScope not loaded yet");
+                        Warn(sub, "UiEquipmentLogScope unavailable: TransientEquipmentSyncScope=" +
+                                  (UiEquipmentLogScope.ScopeLoaded ? "found" : "missing") + ", Coop " +
+                                  "ModInformation.IsClient=" + (UiEquipmentLogScope.ClientFlagLoaded ? "found" : "missing"));
                         return;
                     }
 
@@ -415,6 +427,7 @@ namespace RTSCamera.CoopCompat
                     if (patched == 0)
                     {
                         Warn(sub, typeName + "." + name + " not found");
+                        if (!Pending.Contains(apply)) Pending.Add(apply);
                         return;
                     }
 
@@ -424,7 +437,7 @@ namespace RTSCamera.CoopCompat
                 };
 
                 apply();
-                if (!Applied.Contains(sub)) Pending.Add(apply);
+                if (!Applied.Contains(sub) && !Pending.Contains(apply)) Pending.Add(apply);
             }
         }
 
@@ -465,7 +478,7 @@ namespace RTSCamera.CoopCompat
             if (!Applied.Contains(label)) Pending.Add(apply);
         }
 
-        private static void Apply(string label, MethodInfo target, MethodInfo prefix, MethodInfo postfix,
+        private static bool Apply(string label, MethodInfo target, MethodInfo prefix, MethodInfo postfix,
             MethodInfo finalizer = null)
         {
             try
@@ -477,10 +490,12 @@ namespace RTSCamera.CoopCompat
 
                 Applied.Add(label);
                 Log.Info("Patched " + label + " -> " + target.DeclaringType?.Name + "." + target.Name);
+                return true;
             }
             catch (Exception e)
             {
                 Warn(label, "Harmony patch failed: " + e.Message);
+                return false;
             }
         }
 

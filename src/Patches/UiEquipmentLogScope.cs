@@ -1,5 +1,5 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Reflection;
 
 namespace RTSCamera.CoopCompat.Patches
@@ -23,9 +23,16 @@ namespace RTSCamera.CoopCompat.Patches
     {
         private static Type _scopeType;
         private static PropertyInfo _isClient;
-        private static readonly HashSet<string> SeenSites = new HashSet<string>();
+        // UI view models are built on the game thread, but keep this race-free anyway: a wrapped method can be
+        // reached from a tableau/background path, and a corrupted HashSet throws inside a Harmony patch.
+        private static readonly ConcurrentDictionary<string, byte> SeenSites =
+            new ConcurrentDictionary<string, byte>(StringComparer.Ordinal);
 
         /// <summary>True once Coop's scope type and ModInformation.IsClient resolve. Cheap after the first hit.</summary>
+        public static bool ScopeLoaded => _scopeType != null;
+
+        public static bool ClientFlagLoaded => _isClient != null;
+
         public static bool Available
         {
             get
@@ -53,7 +60,7 @@ namespace RTSCamera.CoopCompat.Patches
                 __state = Activator.CreateInstance(_scopeType) as IDisposable;
 
                 string site = __originalMethod?.DeclaringType?.Name + "." + __originalMethod?.Name;
-                if (SeenSites.Add(site))
+                if (SeenSites.TryAdd(site, 0))
                     Log.Info("[DBG] Coop Equipment-creation ERR suppressed for UI call site " + site +
                              " (TransientEquipmentSyncScope)");
             }

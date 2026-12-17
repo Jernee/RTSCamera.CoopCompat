@@ -9,7 +9,9 @@ namespace RTSCamera.CoopCompat.Patches
     /// </summary>
     internal static class MissionStartPatch
     {
-        private static object _lastMission;
+        // Weak: a strong reference would pin the whole previous Mission (agents, views, behaviors) for all of
+        // campaign-map play between battles.
+        private static WeakReference _lastMission = new WeakReference(null);
 
         public static void Postfix_MissionStart()
         {
@@ -17,8 +19,8 @@ namespace RTSCamera.CoopCompat.Patches
             {
                 var mission = CoopSession.Mission;
                 if (mission == null) return;
-                if (ReferenceEquals(mission, _lastMission)) return;
-                _lastMission = mission;
+                if (ReferenceEquals(mission, _lastMission.Target)) return;
+                _lastMission = new WeakReference(mission);
 
                 CoopSession.ApplyMissionPolicy();
             }
@@ -30,7 +32,7 @@ namespace RTSCamera.CoopCompat.Patches
 
         public static void Reset()
         {
-            _lastMission = null;
+            _lastMission = new WeakReference(null);
         }
     }
 }
