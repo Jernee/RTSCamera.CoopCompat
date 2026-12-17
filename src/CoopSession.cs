@@ -177,7 +177,15 @@ namespace RTSCamera.CoopCompat
                         agentParty = Refl.Get(inner, "Party") ?? Refl.Get(inner, "BattleCombatant");
                 }
 
-                if (agentParty == null) return false;
+                if (agentParty == null)
+                {
+                    // An origin that resolves to no party at all is the signature of a renamed CoopAgentOrigin
+                    // member; every agent would then silently stop being ownable. Say it once, loudly.
+                    Log.Once("owns-party-unresolved",
+                        "Agent origin " + origin.GetType().FullName + " exposes none of Party / BattleCombatant / " +
+                        "TroopParty / InnerOrigin.Party - RTS soldier control will deny these agents");
+                    return false;
+                }
                 if (ReferenceEquals(agentParty, mainPartyBase)) return true;
 
                 var agentPartyId = Refl.Get(agentParty, "Id") as string;

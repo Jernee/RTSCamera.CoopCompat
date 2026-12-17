@@ -3,7 +3,7 @@
 A client-side Bannerlord module that makes **RTS Camera** (and **RTS Camera Command System**) survive a
 **Bannerlord Coop** session.
 
-Requires: Bannerlord 1.5.7, Coop 0.1.8, RTSCamera + RTSCamera.CommandSystem v5.5.5
+Requires: Bannerlord 1.5.7, Coop 0.1.9, RTSCamera + RTSCamera.CommandSystem v5.5.5
 (the v5.5.4 → v5.5.5 API surface is identical; 5.5.5 is a 1.5.7 rebuild plus a rider/mount highlight fix).
 
 **Client-only.** The module id is `DedicatedServer.RTSCameraCoopCompat`, which Coop's `ModuleValidator`
@@ -35,13 +35,11 @@ every RTS Camera update. Since v0.2.6 this module makes them effectively client-
      `Utility.PlayerControlAgent` are gated, so even the battle host can only possess troops from their own
      `PartyBase.MainParty` or `Hero.MainHero`.
 
-3. **Co-op tournaments don't crash.**
-   - Detects co-op tournaments via `CoopTournamentController` / `CoopTournamentBehavior` as well as
-     `MissionMode.Tournament` (Coop switches `Mission.Mode` to Battle during live rounds).
-   - Skips injecting RTSCamera / CommandSystem mission behaviors into co-op tournament missions, and blocks
-     `SwitchCamera` / `SwitchToFreeCamera` / `UpdateMainAgentControllerInFreeCamera` / `LockToAgent`.
-   - Skips RTS Camera's crosshair, hit-marker, equipment-view and formation-marker patches, and RTS Command's
-     `OrderTroopPlacer` tick, in any mission without their mission logic (they dereference it unchecked).
+3. **RTS Camera's always-on UI patches don't crash a mission that has no RTS logic.**
+   - RTS Camera's crosshair, hit-marker, equipment-view and formation-marker patches, and RTS Command's
+     `OrderTroopPlacer` tick, read their mission logic without a null check. In any mission that has none — a
+     co-op tournament, an arena fight — the RTS patch is skipped and vanilla runs instead.
+   - RTS Camera itself is **not** kept out of tournaments: since v0.2.4 it runs there like in any other mission.
 
 4. **Battle end & rewards are left to Coop/vanilla.**
    - `Patch_BattleEndLogic.Prefix_TryExit` is skipped in co-op so vanilla `BattleEndLogic.TryExit` decides;
@@ -55,6 +53,10 @@ every RTS Camera update. Since v0.2.6 this module makes them effectively client-
 
 | Key | Effect |
 |---|---|
+| `SuppressMenuPause` | keep the RTS options menu (L) usable in co-op: skip `MissionMenuViewBase.PauseGame`, which paused the mission locally and desynced the other player |
+| `RestrictTroopControlToOwnTroops` | soldier control (E / F / free camera) only for agents in your own `PartyBase.MainParty` |
+| `DeferBattleEndToCoop` | skip RTS Camera's `Patch_BattleEndLogic.Prefix_TryExit` and let vanilla `BattleEndLogic.TryExit` decide |
+| `ForcePartyOnlyOption` | force RTS Camera's own "only my party" troop-control option on at co-op mission start |
 | `Verbose` | log every exit attempt (result, missionEnded, victory flags) per peer |
 | `GuardInstantFadeContour` | skip RTS Camera's outline reset on agents Coop removed with an instant fade |
 | `GuardFinalizedControlModeView` | guard `MissionGauntletMainAgentControlModeView.HandleClosingHold` at tournament end |
@@ -74,19 +76,27 @@ Module validation failed!
 Reason: Server does not support module 'RTS Camera' (RTSCamera).
 ```
 
-That check is right for gameplay code the server simulates. It is pointless for RTS Camera: the dedicated server
-never enters a mission, so it runs none of RTS Camera's code, and the orders RTS Command issues travel through
-Coop's own command pipeline to the server's `PlayerOrderController`.
+That check is right for gameplay code the server simulates. It is pointless for RTS Camera. A dedicated server
+never enters a mission, so it runs none of RTS Camera's code; battles are simulated by whichever peer is hosting
+them, and RTS Camera and its command system run there. The server lists these modules only to make the handshake
+pass.
 
 Since v0.2.6 this module sits in front of Coop's refusal handler (`ValidateModuleState.RejectModuleValidation`)
 and ignores a refusal **whose only complaint is RTS Camera / RTS Camera Command System**, then continues the
-join exactly as Coop does on acceptance (sends `NetworkClientValidate` with the controller id).
+join exactly as Coop does on acceptance (sends `NetworkClientValidate` with the controller id). The module id is
+parsed out of each refusal line and compared exactly, so an add-on whose id merely starts with `RTSCamera` is
+still refused.
 
-What is **not** weakened:
+What is **not** weakened, for this client:
 
-- any other module, a version mismatch, a Coop build mismatch, or an unsupported DLC still refuses the join with
-  Coop's own message;
-- a refusal that mixes an RTS Camera line with another complaint still refuses.
+- any other module, a version mismatch, a Coop build mismatch, a kingdom-decision-type mismatch, or an
+  unsupported DLC still refuses the join with Coop's own message;
+- a refusal that mixes an RTS Camera line with another complaint still refuses;
+- the bypass only goes in when the loaded Coop build is 0.1.9, the build its continuation was read out of.
+
+What **is** weakened: the server no longer refuses a client over these two modules at all, so it also no longer
+keeps their versions consistent across players. Pin the same RTS Camera version on every player — a mixed set
+means RTS Command's formation and order behaviour differs between peers in a battle.
 
 To use it, on the server set `CoopData/DedicatedServer/server-config.json` → `"modules": []`, remove the
 `RTSCamera` / `RTSCamera.CommandSystem` folders from `engine/Modules`, and restart. **Do this only after every
@@ -101,7 +111,8 @@ Side effects to know about:
 - The save records the modules it was loaded with, so the first load after removing them logs a one-time
   `module mismatch ... Forcing load anyway` warning.
 
-Set `AllowClientOnlyRtsModules` to `false` in the settings file to restore Coop's stock refusal.
+Set `AllowClientOnlyRtsModules` to `false` in the settings file to restore Coop's stock refusal. On a Coop build
+other than 0.1.9 the bypass is not applied at all (one WARN line in the log).
 
 ## Log
 
@@ -117,7 +128,7 @@ No such line means the module is not enabled in the launcher.
 
 Copy the `RTSCamera.CoopCompat` folder into your client's Bannerlord `Modules\` folder and enable
 **RTSCamera Coop Compat** in the launcher (load after RTS Camera and RTS Camera Command System).
-No server install or restart required.
+No server install or restart required for this module.
 
 ## Uninstall
 
@@ -139,6 +150,27 @@ Harmony is referenced from the game's own copies (Coop and RTSCamera both ship 2
 
 ## Changelog
 
+- **v0.2.7** — Coop 0.1.9, plus the review fixes that came out of retargeting it.
+  - Coop 0.1.9 needed no RTS-side change: `ValidateModuleState.RejectModuleValidation(string)` and its `network` /
+    `controllerIdProvider` fields are unchanged, `ModuleValidator` still exempts `DedicatedServer.*` and only adds
+    `BirthAndDeath` to the freely toggled set, `NetworkClientValidate(string)` and `INetwork.SendAll(IMessage)` are
+    unchanged, `TransientEquipmentSyncScope` / `ContainerProvider.TryGetContainer` /
+    `CoopTournamentVM.BindCanonicalParticipant` are unchanged, and `TournamentMatchLifecycle.ClearNativeAgents`
+    still removes agents with `Agent.FadeOut(true, true)`, so the instant-fade contour guard is still required.
+  - The join bypass now parses the module id out of each refusal line and compares it exactly instead of looking
+    for the substring `RTSCamera`. An add-on whose id starts with it (`RTSCameraFormationPlus`) is refused again,
+    and so is anything appended to the same line.
+  - The join bypass is applied only on Coop 0.1.9, the build its accept-branch continuation was read out of
+    (`Common.ModInformation.Version`). Other Coop builds get Coop's stock refusal and one WARN line.
+  - One continuation per join attempt: a repeated refusal for the same connection no longer sends
+    `NetworkClientValidate` twice.
+  - The `RejectModuleValidation` prefix binds its argument by position, so a renamed parameter cannot silently
+    disable the guard, and a failed continuation logs the real exception instead of
+    `TargetInvocationException`'s message.
+  - `Refl.T` uses its type cache (it existed and was never consulted), so per-agent lookups stop rescanning every
+    loaded assembly; pending patch targets now stay queued across passes instead of being retried once.
+  - README corrected where it described code that does not exist (tournament behaviour), restated what the
+    bypass does and does not weaken, and documents all nine settings.
 - **v0.2.6** — RTS Camera and RTS Camera Command System no longer have to be staged on the dedicated server:
   a join refusal whose only complaint is one of those client-side modules is ignored instead of ending the
   session (see [Running RTS Camera without the server having it](#running-rts-camera-without-the-server-having-it)).
@@ -164,5 +196,5 @@ Harmony is referenced from the game's own copies (Coop and RTSCamera both ship 2
 
 ## Notes
 
-`docs/upstream-coop-hero-init-order.md` records a Coop 0.1.8 defect (Hero hit points synced before the Hero's
-`CharacterObject` exists) that this module does **not** patch — reported upstream.
+`docs/upstream-coop-hero-init-order.md` records a Coop defect seen on 0.1.8 (Hero hit points synced before the
+Hero's `CharacterObject` exists) that this module does **not** patch — reported upstream.

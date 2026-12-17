@@ -16,7 +16,7 @@ namespace RTSCamera.CoopCompat
     public class CoopCompatSubModule : MBSubModuleBase
     {
         public const string HarmonyId = "RTSCamera.CoopCompat";
-        public const string Version = "0.2.6";
+        public const string Version = "0.2.7";
 
         private static Harmony _harmony;
         private static readonly HashSet<string> Applied = new HashSet<string>();
@@ -27,7 +27,7 @@ namespace RTSCamera.CoopCompat
             base.OnSubModuleLoad();
 
             Settings.Load();
-            Log.Info("RTSCamera.CoopCompat loading (module version " + Version + ", targets RTS Camera/Command System v5.5.5)");
+            Log.Info("RTSCamera.CoopCompat loading (module version " + Version + ", targets Coop 0.1.9, RTS Camera/Command System v5.5.5)");
 
             _harmony = new Harmony(HarmonyId);
             // Do NOT patch here. Harmony compiles each target, and Utility.PlayerControlAgent reads
@@ -71,9 +71,20 @@ namespace RTSCamera.CoopCompat
             //    is that the server does not list them is ignored and the join continues (server-config.json no
             //    longer has to carry them). Any other denial is untouched.
             if (Settings.AllowClientOnlyRtsModules)
-                Want("join.clientOnlyModules", "/Coop.Core.Client.States.ValidateModuleState",
-                    "RejectModuleValidation", 1,
-                    prefix: Named(typeof(ClientOnlyModulesPatch), "Prefix_RejectModuleValidation"));
+            {
+                // The continuation this patch performs is Coop-version specific: it is a hand-copy of
+                // ValidateModuleState's accept branch, read out of the shipped 0.1.9 assembly. On any other Coop
+                // build a changed accept branch would leave a half-joined client instead of a clean refusal, so
+                // the patch only goes in for the build it was verified against.
+                if (ClientOnlyModulesPatch.CoopVersionVerified())
+                    Want("join.clientOnlyModules", "/Coop.Core.Client.States.ValidateModuleState",
+                        "RejectModuleValidation", 1,
+                        prefix: Named(typeof(ClientOnlyModulesPatch), "Prefix_RejectModuleValidation"));
+                else
+                    Log.Warn("join.clientOnlyModules not applied: the join bypass is verified for Coop 0.1.9 only " +
+                             "and this is a different Coop build. Update the module, or set " +
+                             "AllowClientOnlyRtsModules=false to silence this.");
+            }
 
             // 1. RTS options menu: keep the menu, drop the mission-wide pause.
             Want("menu.pause", "/MissionSharedLibrary.View.MissionMenuViewBase",
@@ -286,7 +297,9 @@ namespace RTSCamera.CoopCompat
             MethodInfo prefix = null, MethodInfo postfix = null, MethodInfo finalizer = null)
         {
             if (!Wanted.Contains(label)) Wanted.Add(label);
-            Action apply = () =>
+            // Declared first, assigned below: the body re-queues itself while its target is still missing.
+            Action apply = null;
+            apply = () =>
             {
                 var types = System.Linq.Enumerable.ToList(Refl.AllTypes(typeName.TrimStart('/')));
                 if (types.Count == 0)
@@ -328,12 +341,16 @@ namespace RTSCamera.CoopCompat
                     Apply(key, target, prefix, postfix, finalizer);
                     Applied.Add(label);
                 }
+
+                // Still missing (its assembly, or a sibling copy of the type, has not loaded yet): stay queued so
+                // the later passes retry. Once applied, drop out of Pending for good.
+                if (!Applied.Contains(label) && !Pending.Contains(apply)) Pending.Add(apply);
             };
 
             apply();
-            // Always keep on Pending until OnGameInitializationFinished/OnMissionBehaviorInitialize so late-loaded
-            // sibling assemblies (e.g. RTSCamera.CommandSystem after RTSCamera) also get their copy patched.
-            Pending.Add(apply);
+            // OnGameInitializationFinished / OnMissionBehaviorInitialize run the queue, so a type that only loads
+            // with the first mission (e.g. a sibling assembly's copy) is still picked up.
+            if (!Applied.Contains(label) && !Pending.Contains(apply)) Pending.Add(apply);
         }
 
         /// <summary>

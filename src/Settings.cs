@@ -67,6 +67,7 @@ namespace RTSCamera.CoopCompat
                          " guardControlMode=" + GuardFinalizedControlModeView +
                          " quietUiEquipmentLog=" + QuietUiEquipmentLog +
                          " deferBattleEnd=" + DeferBattleEndToCoop +
+                         " forcePartyOnly=" + ForcePartyOnlyOption +
                          " allowClientOnlyRtsModules=" + AllowClientOnlyRtsModules +
                          " verbose=" + Verbose);
 

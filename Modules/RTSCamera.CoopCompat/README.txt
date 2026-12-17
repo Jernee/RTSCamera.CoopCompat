@@ -1,11 +1,17 @@
-RTSCamera.CoopCompat v0.2.6
+RTSCamera.CoopCompat v0.2.7
 ==========================
 
-Makes RTS Camera (and RTS Command) survive a Bannerlord Coop v0.1.8 session on Bannerlord 1.5.7.
+Makes RTS Camera (and RTS Command) survive a Bannerlord Coop v0.1.9 session on Bannerlord 1.5.7.
 
-Requires: Bannerlord 1.5.7, Coop 0.1.8, RTSCamera + RTSCamera.CommandSystem v5.5.5
-(re-verified against the v5.5.5 assemblies; the v5.5.4/5.5.5 API surface is identical — 5.5.5 is a 1.5.7
+Requires: Bannerlord 1.5.7, Coop 0.1.9, RTSCamera + RTSCamera.CommandSystem v5.5.5
+(verified against the v5.5.5 assemblies in v0.2.6; the v5.5.4/5.5.5 API surface is identical — 5.5.5 is a 1.5.7
 rebuild plus a rider/mount highlight fix.)
+
+v0.2.7 targets Bannerlord Coop 0.1.9. The RTS Camera side needed nothing: RTS Camera is still current at v5.5.5.
+On the Coop side every hook this module patches was re-read out of the shipped 0.1.9 assemblies and none had moved.
+The release also carries the review fixes that came out of that pass: the join bypass now matches module ids
+exactly instead of by substring (an add-on whose id starts with RTSCamera is refused again), it applies only on
+Coop 0.1.9, it sends the continuation once per join, and a failed continuation logs the real exception.
 
 v0.2.6 lets you run RTS Camera without staging it on the dedicated server. Coop refuses any client module the
 server does not list ("Server does not support module 'RTS Camera' (RTSCamera)."). RTS Camera and RTS Command are

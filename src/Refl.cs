@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -6,9 +7,10 @@ using System.Reflection;
 namespace RTSCamera.CoopCompat
 {
     /// <summary>
-    /// Reflection helpers. This module deliberately has no compile-time reference to TaleWorlds,
-    /// Coop or RTSCamera assemblies: names are resolved at runtime and every target is optional,
-    /// so a renamed member produces a log line instead of a load failure.
+    /// Reflection helpers. This module deliberately has no compile-time reference to Coop or any RTSCamera
+    /// assembly: those names are resolved at runtime and every target is optional, so a renamed member produces a
+    /// log line instead of a load failure. (TaleWorlds' own assemblies are referenced normally - the module
+    /// derives from MBSubModuleBase and uses TaleWorlds.Core / TaleWorlds.Library.)
     /// </summary>
     internal static class Refl
     {
@@ -17,10 +19,23 @@ namespace RTSCamera.CoopCompat
         private const BindingFlags AnyStatic =
             BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
 
-        private static readonly Dictionary<string, Type> TypeCache = new Dictionary<string, Type>();
+        // Concurrent: T() is reached from mission tick code as well as module load.
+        private static readonly ConcurrentDictionary<string, Type> TypeCache =
+            new ConcurrentDictionary<string, Type>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// Every assembly is scanned only until the type is found once. Misses are deliberately not cached: a miss
+        /// usually means the owning assembly has not loaded yet, and the callers retry by design.
+        /// </summary>
         public static Type T(string fullName, bool useCache = true)
-            => AllTypes(fullName).FirstOrDefault();
+        {
+            if (string.IsNullOrEmpty(fullName)) return null;
+            if (useCache && TypeCache.TryGetValue(fullName, out var cached)) return cached;
+
+            var found = AllTypes(fullName).FirstOrDefault();
+            if (useCache && found != null) TypeCache[fullName] = found;
+            return found;
+        }
 
         /// <summary>
         /// Returns every loaded Type matching <paramref name="fullName"/> across all assemblies.

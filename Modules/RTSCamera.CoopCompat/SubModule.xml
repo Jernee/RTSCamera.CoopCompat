@@ -2,14 +2,14 @@
 <Module>
   <Name value="RTSCamera Coop Compat" />
   <Id value="DedicatedServer.RTSCameraCoopCompat" />
-  <Version value="v0.2.6" />
+  <Version value="v0.2.7" />
   <SingleplayerModule value="true" />
   <ModuleCategory value="Singleplayer" />
   <ModuleType value="Community" />
   <!--
     Load-order only. Do NOT use <DependedModules> here: it demands an exact DependentVersion, and omitting it
     makes the launcher parse the version as "i-1.-1.-1.-1" and pop the CAUTION dialog
-    ("RTSCamera Coop Compat depends on Coop (i-1.-1.-1.-1), current version is Coop v0.1.8.0") on every start.
+    ("RTSCamera Coop Compat depends on Coop (i-1.-1.-1.-1), current version is Coop vX.Y.Z.0") on every start.
     This module resolves every target by reflection and re-runs pending patches as assemblies load, so nothing
     below is a hard requirement.
   -->
